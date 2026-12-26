@@ -712,6 +712,9 @@ def main() -> int:
     except ValueError as e:
         print(f"[server] error: {e}: give a key, or leave --api-key out", file=sys.stderr)
         return 2
+    from serve.usage import UsageLedger, ledger_dir_of
+    shared.usage_dir = ledger_dir_of(a.config, a.totals_file)
+    shared.usage = UsageLedger(shared.usage_dir, shared.api_key)
     try:
         shared.cors_origins = origins_of(a.cors_origin, "--cors-origin", wildcard=True)
         shared.session_headers = tuple(h.strip().lower() for h in (a.session_headers or "").split(",") if h.strip())
@@ -853,6 +856,7 @@ def main() -> int:
                         print(tagged("totals", f"reset {s.model}, previous saved to {prev}"), flush=True)
                 s.totals_path = tp
                 s.load_totals(pricing_cli)
+            s.usage = shared.usage
             for replica in replicas:
                 replica.start_idle_unload(unloader=lambda idle_for=None, r=replica: router.unload(r, idle_for=idle_for))
                 replica.start_idle_sleep(announce=not shared_sleep, name=s.model if multi else None)

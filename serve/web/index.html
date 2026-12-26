@@ -32,6 +32,7 @@
 <script defer src="web/console-panes.js"></script>
 <script defer src="web/app.js"></script>
 <script defer src="web/monitor.js"></script>
+<script defer src="web/usage.js"></script>
 <script defer src="web/shell.js"></script>
 </head>
 <body>
@@ -56,7 +57,7 @@
     <div class="none" id="none" hidden></div>
     <div class="col exp">
       <div class="k" id="exp-h" data-i18n="static.main.experts">Experts</div>
-      <div class="hd"><div class="v mid" id="exp-v">-</div><div class="sub leg" id="exp-leg"></div></div>
+      <div class="leg" id="exp-leg"></div>
       <div class="mapw"><div class="map" id="exp-map"></div><div class="key" id="exp-key"></div></div>
     </div>
   </section>
@@ -118,6 +119,8 @@
   </div>
 </main>
 
+<main id="view-usage" tabindex="-1" aria-label="Usage" data-i18n-aria-label="topbar.usage" hidden></main>
+
 <!-- always on screen: the newest log line (opens Logs) and the session totals -->
 <footer class="tail" id="foot-console">
   <button type="button" class="ticker" id="ticker" title="Open the logs (L)" data-i18n-title="static.main.openLogsTitle"><span id="ticker-t"></span></button>
@@ -128,6 +131,10 @@
 <footer class="tail" id="foot-requests" hidden>
   <span class="grow" id="foot" data-i18n="static.monitor.connecting">Connecting</span>
   <span class="tot mon-keys"><b>j</b> <b>k</b> <span data-i18n="static.monitor.move">move</span> · <b>1</b>–<b>4</b> <span data-i18n="static.monitor.tabs">tabs</span> · <b>c</b> <span data-i18n="static.monitor.copyHint">copy</span></span>
+</footer>
+
+<footer class="tail" id="foot-usage" hidden>
+  <span class="grow" id="usage-foot"></span>
 </footer>
 
 </body>

@@ -6,12 +6,15 @@
    when it is hidden: its polling, streams, timers and key handlers live between the two. The one state stream belongs to the shell;
    it hands each state to the view on screen. */
 const BTShell = (function () {
-  const VIEWS = { console: { path: "./", title: () => "Basalt" }, requests: { path: "api-monitor", title: () => BTI18N.t("static.monitor.basaltRequests") } };
+  const VIEWS = { console: { path: "./", title: () => "Basalt" }, usage: { path: "api-usage", title: () => BTI18N.t("topbar.usage") }, requests: { path: "api-monitor", title: () => BTI18N.t("static.monitor.basaltRequests") } };
   const parts = name => [document.getElementById("view-" + name), document.getElementById("foot-" + name)];
   let current = null, connect = null;
 
-  // the view a URL path names: "/api-monitor" with or without a trailing slash, anything else is the Console
-  function viewOf(pathname) { return /(^|\/)api-monitor\/?$/.test(pathname) ? "requests" : "console"; }
+  // the view a URL path names: "/api-usage" or "/api-monitor" with or without a trailing slash, anything else is the Console
+  function viewOf(pathname) {
+    if (/(^|\/)api-usage\/?$/.test(pathname)) return "usage";
+    return /(^|\/)api-monitor\/?$/.test(pathname) ? "requests" : "console";
+  }
 
   function show(name, focus) {
     if (name === current) return;

@@ -89,17 +89,11 @@ function drawHero(live, hist, reqs, best, slots, total) {
 const T_VRAM = "var(--t-vram)", T_PEER = "var(--t-peer)", T_CPU = "var(--t-cpu)", T_SSD = "var(--warn)";
 const TIERS = ["t0", "t1", "t2", "t3"], SPLIT_CELLS = 640;
 let mapKey = "", easeSeq = 0;
-const MAP_CELLS = 576;   // the engine's map: every model's experts (or a dense model's weights) over 576 cells
-const MAP_SHAPES = [72, 64, 48, 36, 32, 24, 18, 16, 12];   // column counts that make a full block of 576
-let mapCols = 36;   // the drawn block's columns: each row is a band of layers, top to bottom
+const MAP_COLS = 36, MAP_CELLS = 576;   // the engine's map: every model's experts (or a dense model's weights) over 576 cells
 function mapLayout(N, W, H, g = 2, pad = 0) {
-  if (N === MAP_CELLS) {   // a full block in the shape whose cells come out largest for the panel (pad: columns kept free on the left)
-    let best = null;
-    for (const c of MAP_SHAPES) {
-      const r = N / c, wW = W / (c + .5 + pad) - g, wH = ((H - r * g * .87) / (r * .75 + .25)) / 1.1547, w = Math.max(3, Math.min(wW, wH));
-      if (!best || w > best.w + .01 || (Math.abs(w - best.w) <= .01 && c === 36)) best = { c, r, w, h: w * 1.1547 };
-    }
-    return best;
+  if (N === MAP_CELLS) {   // the full 36 x 16 block, as large as the panel allows (pad: columns kept free on the left)
+    const r = N / MAP_COLS, wW = W / (MAP_COLS + .5 + pad) - g, wH = ((H - r * g * .87) / (r * .75 + .25)) / 1.1547, w = Math.max(3, Math.min(wW, wH));
+    return { c: MAP_COLS, r, w, h: w * 1.1547 };
   }
   let best = null;
   for (let c = 8; c <= 90; c++) {
@@ -132,8 +126,7 @@ function buildMap(N, pad = 0) {
   if (key === mapKey) return true;
   mapKey = key;
   const { c, r, w, h } = mapLayout(N, W, H, 2, pad), g = 2, sx = w + g, sy = h * .75 + g * .87;
-  mapCols = c;
-  const usedW = c * sx + sx / 2 - g, usedH = r * sy + h * .25, ox = 1 + pad * sx, oy = (H - usedH) / 2;   // flush left with the text above, centred in the height
+  const usedW = c * sx + sx / 2 - g, usedH = r * sy + h * .25, ox = (W - usedW + pad * sx) / 2, oy = (H - usedH) / 2;
   const pts = (cx, cy) => [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(cx + Math.cos(a) * h / 2).toFixed(1)},${(cy + Math.sin(a) * h / 2).toFixed(1)}`; }).join(" ");
   let p = "";
   const xs = new Float32Array(N), ys = new Float32Array(N);
@@ -236,7 +229,7 @@ function actHex(g, x, y, R) {
 function sweepFrame(dt) {
   // the forward pass a row at a time: each row a band of layers, top to bottom; the row being read lights whole, the ones
   // above fade behind it. One pass shown per sweep, quicker as decode is (log scale)
-  const g = XA.cv.getContext("2d"), n = XA.heat.length, R = XA.R, sw = XA.sweep, rows = Math.ceil(n / mapCols);
+  const g = XA.cv.getContext("2d"), n = XA.heat.length, R = XA.R, sw = XA.sweep, rows = Math.ceil(n / MAP_COLS);
   g.clearRect(0, 0, XA.W, XA.H);
   const period = clamp(3.4 - .5 * Math.log2(Math.max(1, sw.tps) / 25), 1.6, 3.4);
   const row0 = Math.floor(sw.pos) % rows;
@@ -244,7 +237,7 @@ function sweepFrame(dt) {
   const row = Math.floor(sw.pos) % rows, band = sw.prefill ? 3 : 1, down = 1 - Math.exp(-dt / (period / rows * 3.2));   // a trail of a few rows
   let busy = sw.on;
   for (let i = 0; i < n; i++) {
-    let d = row - Math.floor(i / mapCols); if (d < 0) d += rows;
+    let d = row - Math.floor(i / MAP_COLS); if (d < 0) d += rows;
     const t = sw.on && d < band ? 1 : 0;
     let h = XA.heat[i]; h = t > h ? t : h + (t - h) * down; XA.heat[i] = h;
     if (h > .01) busy = true;
@@ -302,19 +295,13 @@ function actFrame(dt) {
   return busy || XA.rip.length > 0 || (rate != null && XA.spr > 0);
 }
 new ResizeObserver(() => { mapKey = ""; if (M) draw(); }).observe($("#exp-map"));
-// the column reads like decode and prefill: the first tier is the figure, the others and the held count are the line under it.
-// ram: the CPU swatch drawn as the map draws a RAM cell (dark with an outline)
-const swatch = (t, ram, inner) => `<span class="sw${ram && t[3] !== "t0" && t[3] !== "t1" ? " ram" : ""}" style="--c:${t[1]}">${inner}</span>`;
-function legend(tiers, ram, value, unit, extra) {
-  const [first, ...rest] = tiers;
-  html($("#exp-v"), `${first[2] == null || first[4] ? "-" : esc(value(first[2]))}<small>${unit ? `${esc(unit)} ` : ""}${swatch(first, ram, esc(first[0]))}</small>`);
-  html($("#exp-leg"), [...rest.map(t => swatch(t, ram, `${esc(t[0])} <b>${t[2] == null || t[4] ? "-" : esc(value(t[2]) + (unit ? ` ${unit}` : ""))}</b>`)),
-    ...(extra ? [`<span>${esc(extra)}</span>`] : [])].join(""));   // the entries are spaced by the legend's gap, no separator
-}
+// the tier tiles as 0.7.3 drew them: each a hex swatch and its label over the big percentage
+// ram: the CPU · RAM swatch drawn as the map draws a RAM cell (dark with an outline)
+const legend = (tiers, ram) => tiers.map(t => `<div style="--c:${t[1]}"${ram && t[3] !== "t0" && t[3] !== "t1" ? ` class="ram"` : ""}><span>${esc(t[0])}</span><b>${t[2] == null ? "-" : `${(t[2] * 100).toFixed(1)}%`}</b></div>`).join("");
 function drawExperts(eng, r, peers) {
   // a dense model has no experts: the column says where its weights live, and flags any that are off the GPU
   const wmap = M.experts_map && M.experts_map.kind === "weights" ? M.experts_map : null, dense = wmap || num(eng.host_weight_bytes);
-  html($("#exp-h"), `${esc(dense ? BTI18N.t('experts.weights') : BTI18N.t('experts.experts'))}${!dense && r ? `<span>${esc(BTI18N.t('hero.decodeLastRequest'))}</span>` : ""}`);
+  text($("#exp-h"), dense ? BTI18N.t('experts.weights') : BTI18N.t('experts.experts'));
   if (dense) { actFeed(null); return drawWeights(eng, wmap); }
   // the tier split of the last request's routed lookups; the peer tier shows only when the engine reports it, the SSD tier and
   // the warning only while experts are read from the SSD. Every expert in VRAM: no lookup ledger exists, and the split is all VRAM
@@ -323,12 +310,12 @@ function drawExperts(eng, r, peers) {
   const spill = eng.spill, ssd = spill ? (r && num(r.ssd_share) ? r.ssd_share : hit == null ? null : 0) : 0;
   const tiers = [["VRAM", T_VRAM, hit == null ? null : hit * (1 - (peer || 0)), "t0"]];
   if (peer != null) tiers.push([peers > 1 ? BTI18N.t('experts.peerCards', { n: peers }) : peers === 1 ? BTI18N.t('experts.peerCard') : BTI18N.t('experts.overPcie'), T_PEER, peer, "t1"]);
-  tiers.push(["CPU", T_CPU, hit == null ? null : Math.max(0, (1 - hit) * (1 - (peer || 0)) - (ssd || 0)), "t2"]);
+  tiers.push(["CPU · RAM", T_CPU, hit == null ? null : Math.max(0, (1 - hit) * (1 - (peer || 0)) - (ssd || 0)), "t2"]);
   if (spill) tiers.push(["SSD", T_SSD, ssd, "t3"]);
   $(".exp").classList.toggle("spill", !!spill);
   const held = num(eng.expert_slots) && num(eng.expert_total) ? BTI18N.t('experts.heldLine', { slots: fmt(Math.min(eng.expert_slots, eng.expert_total)), total: fmt(eng.expert_total) }) : "";
   $("#exp-leg").title = [spill ? BTI18N.t('experts.ssdInUse') : resident ? BTI18N.t('experts.allInVram') : BTI18N.t('experts.whereLastRequestLookupsServed'), held].filter(Boolean).join("\n");
-  legend(tiers, !!M.experts_map, x => `${(x * 100).toFixed(1)}%`, "", "");
+  html($("#exp-leg"), legend(tiers, !!M.experts_map));
   const map = M.experts_map;
   const gb = spill ? (spill.bytes / 1024 ** 3).toFixed(1) : "";
   html($("#exp-key"), spill ? `<span class="warn"><b>${esc(BTI18N.t('experts.ssdLine', { n: spill.experts, gib: gb }))}</b></span>`
@@ -349,7 +336,7 @@ function drawWeights(eng, wmap) {
   $(".exp").classList.toggle("spill", bad);
   $("#exp-leg").title = ssd > 0 ? BTI18N.t('experts.ssdInUse') : spillRam > 0 ? BTI18N.t('experts.ramInUse') : BTI18N.t('experts.onTheGpu');
   const warn = ssd > 0 ? BTI18N.t('experts.weightsOnSsd', { gib: G(ssd) }) : BTI18N.t('experts.weightsInRam', { gib: G(spillRam) });
-  legend(tiers, false, G, BTI18N.t('ui.gibAmount', { n: "" }).trim(), "");
+  html($("#exp-leg"), tiers.map(t => `<div style="--c:${t[1]}"><span>${esc(t[0])}</span><b>${t[4] ? "-" : esc(BTI18N.t('ui.gibAmount', { n: G(t[2]) }))}</b></div>`).join(""));
   html($("#exp-key"), bad ? `<span class="warn"><b>${warn}</b> · ${esc(BTI18N.t('experts.slowerDecode'))}</span>` : "");
   if (!wmap) { XA.sweep = null; return drawSplit(tiers, BTI18N.t('experts.weightsSplitTitle', { cells: SPLIT_CELLS })); }
   // the weights in 576 slices, layer by layer, each where most of its bytes live; a forward pass sweeps them while a slot runs
@@ -357,7 +344,7 @@ function drawWeights(eng, wmap) {
   const slots = M.slots || [], on = slots.some(s => s.is_processing), prefill = slots.some(s => s.is_processing && s.state === "prefill");
   const live = M.live || {}, tps = num(live.tok_s) && live.tok_s > 0 ? live.tok_s : 60;
   // a row is slow where most of its slices live in RAM or on the SSD
-  const slow = Array.from({ length: Math.ceil(wmap.tier.length / mapCols) }, (_, r) => wmap.tier.slice(r * mapCols, (r + 1) * mapCols).filter(t => t >= 2).length * 2 > mapCols);
+  const slow = Array.from({ length: Math.ceil(wmap.tier.length / MAP_COLS) }, (_, r) => wmap.tier.slice(r * MAP_COLS, (r + 1) * MAP_COLS).filter(t => t >= 2).length * 2 > MAP_COLS);
   if (!XA.sweep) XA.sweep = { pos: 0 };
   Object.assign(XA.sweep, { on, prefill, tps, slow });
   XA.rate = null; XA.rip = [];

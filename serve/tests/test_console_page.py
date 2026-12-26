@@ -125,7 +125,11 @@ vm.runInNewContext(fs.readFileSync(process.argv.slice(2).find(p => p.endsWith("a
   };
   out.headline = out.reads.find(realRead).id;
   out.best = bestRead({}, out.reads).id;
-  out.serverBest = bestRead({ prefill: { id: "s", tok_s: 1 } }, out.reads).id;`, Object.assign(ctx, { input }));
+  out.serverBest = bestRead({ prefill: { id: "s", tok_s: 1 } }, out.reads).id;
+  out.mapShape = [mapLayout(576, 470, 240).c, mapLayout(576, 600, 300).c, mapLayout(576, 900, 160).c];
+  out.mapRows = mapLayout(576, 470, 240).r;
+  out.legend = legend([["VRAM", "var(--t-vram)", 0.817, "t0"], ["CPU \u00b7 RAM", "var(--t-cpu)", 0.183, "t2"], ["SSD", "var(--warn)", null, "t3"]], true);
+  out.legendPlain = legend([["VRAM", "var(--t-vram)", 0.817, "t0"], ["CPU \u00b7 RAM", "var(--t-cpu)", 0.183, "t2"]], false);`, Object.assign(ctx, { input }));
 process.stdout.write(JSON.stringify(ctx.out));
 """
 
@@ -178,6 +182,19 @@ class MissingFieldsHide(unittest.TestCase):
         out = self.draw(self.slot, self.gpu)
         self.assertEqual(out["split"], ["t0 flat"] * 9 + ["t2 flat"])
         self.assertEqual(out["empty"], ["off"] * 4)                      # no request yet: outlines, no made-up split
+
+    def test_the_expert_map_is_the_073_block_and_legend(self):
+        out = self.draw(self.slot, self.gpu)
+        self.assertEqual(out["mapShape"], [36, 36, 36])                 # 0.7.3: always 36 columns...
+        self.assertEqual(out["mapRows"], 16)                            # ...so 576 cells are 36 x 16
+        leg = out["legend"]
+        self.assertIn('<div style="--c:var(--t-vram)"><span>VRAM</span><b>81.7%</b></div>', leg)
+        self.assertIn('<div style="--c:var(--t-cpu)" class="ram"><span>CPU · RAM</span><b>18.3%</b></div>', leg)
+        self.assertIn('<div style="--c:var(--warn)" class="ram"><span>SSD</span><b>-</b></div>', leg)
+        self.assertNotIn('class="ram"', out["legendPlain"])
+        idx = (ROOT / "serve" / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<div class="leg" id="exp-leg"></div>', idx)
+        self.assertNotIn('id="exp-v"', idx)                              # the 0.9 big first-tier figure is gone
 
     def test_with_no_slot_up_the_cards_stay_quiet(self):
         out = self.draw(self.slot, self.gpu)

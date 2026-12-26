@@ -362,6 +362,7 @@ class ServiceCore:
         from serve.prometheus import PromStats
         self.prom = PromStats()                          # latency histograms & finish/draft totals for /metrics
         self.totals_path = None                          # persistent counters file (None: this start only)
+        self.usage = None                                # UsageLedger: per-request usage records (None: off)
         self.cost_input_per_million = 0.0                # what a million input tokens costs (US dollars)
         self.cost_output_per_million = 0.0               # what a million output tokens costs
         self.cost_cache_write_per_million = None          # cache write rate (None: use input rate)
@@ -444,6 +445,26 @@ class ServiceCore:
             if not self._totals_broken:
                 self._totals_broken = True
                 print(f"[server] warning: could not write totals to {self.totals_path}: {e}", flush=True)
+
+    def _record_usage(self, *, t, model, prompt, reused, output, path, finish, prompt_ms=None, decode_ms=None) -> None:
+        """Append one finished request to the usage ledger, when one is attached. Call with status_lock held."""
+        ledger = self.usage
+        if ledger is None:
+            return
+        from serve.usage import usage_cost
+        seen = max(int(prompt or 0), 0)
+        cached = min(max(int(reused or 0), 0), seen)
+        made = max(int(output or 0), 0)
+        cost = usage_cost(seen, cached, made, self.cost_input_per_million, self.cost_output_per_million,
+                          self.cost_cache_write_per_million, self.cost_cache_hit_per_million)
+        rec = {"t": float(t), "model": model or self.model, "key": ledger.key, "path": path or "",
+               "finish": finish or "", "prompt": seen, "reused": cached, "output": made,
+               "cost_usd": round(cost, 8)}
+        if isinstance(prompt_ms, (int, float)):
+            rec["prompt_ms"] = round(float(prompt_ms), 2)
+        if isinstance(decode_ms, (int, float)):
+            rec["decode_ms"] = round(float(decode_ms), 2)
+        ledger.append(rec)
 
     def reasoning_budget(self, req, *, use_default: bool = True) -> int | None:
         """The request's thinking budget in tokens, or None (0 or less: none); ValueError for a non-integer.

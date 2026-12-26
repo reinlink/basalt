@@ -105,12 +105,15 @@ class ServiceFinish:
                          ("prompt_ms", last.get("prompt_ms") or 0.0), ("decode_ms", last.get("decode_ms") or 0.0)):
             account.totals[key] += add
         account._save_totals()
+        now_done = time.time()
+        account._record_usage(t=now_done, model=st.get("model"), prompt=seen, reused=last.get("reused") or 0,
+                              output=n, path=path, finish=finish, prompt_ms=last.get("prompt_ms"),
+                              decode_ms=last.get("decode_ms"))
         if st.get("slot") is not None:
             self.slot_last[st["slot"]] = {"ctx": seen + n, "offered": last.get("drafts_offered"),
                                           "accepted": last.get("drafts_accepted"), "at": time.time()}
         ft = st.get("first_token")
         ttft = ft - st["started"] if ft and st.get("started") else None
-        now_done = time.time()
         account.prom.record(
             finish=finish,
             ttft_s=(ft - arrived) if ft else None,

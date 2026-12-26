@@ -101,8 +101,8 @@ V1_V1_ALIASES = {"/v1/v1/messages": "/v1/messages", "/v1/v1/messages/count_token
 # checks answer on both: a proxy in front of the API reads them as much as a watcher of the page does.
 WEB_PATHS = frozenset({
     "", "/api-monitor", "/status",
-    "/api/state/stream", "/api/logs", "/api/logs/stream", "/api/monitor", "/api/monitor/clear",
-    "/api/pricing", "/api/totals-reset", "/api/docs/search", "/api/docs/read", "/api/salty/config",
+    "/api/state/stream", "/api/logs", "/api/logs/stream", "/api/monitor", "/api/monitor/clear", "/api/usage",
+    "/api-usage", "/api/pricing", "/api/totals-reset", "/api/docs/search", "/api/docs/read", "/api/salty/config",
     "/load", "/unload", "/sleep", "/wake", "/pause", "/models/load", "/models/unload",
     "/v1/load", "/v1/unload", "/v1/vram", "/v1/trace", "/v1/cache/clear",
 })
@@ -440,7 +440,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 return self._json(200, openapi_spec(str(version) if version else None))
             if path in ("/docs", "/redoc"):
                 return self._html(docs_page(path).encode())
-            if path in ("", "/api-monitor"):                # one shell serves both views; it is inert without the data, so it needs no key
+            if path in ("", "/api-monitor", "/api-usage"):  # one shell serves every view; it is inert without the data, so it needs no key
                 body = (ROOT / "serve" / "web" / "index.html").read_bytes()
                 if api_script:                              # split ports: before any script, where the client APIs are
                     body = body.replace(b"<script", api_script + b"<script", 1)
@@ -453,6 +453,23 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 data = gather(router.services, rid)
                 if rid is not None and data is None:
                     return self._json(404, {"error": {"message": "request not found"}})
+                return self._json(200, data)
+            if path == "/api/usage":
+                if not self._authorized():
+                    return
+                from serve.usage import query as usage_query, lifetime_from_services
+                q = parse_qs(urlsplit(self.path).query)
+                pick = lambda name: (q.get(name) or [None])[0]
+                ledger = getattr(shared, "usage", None)
+                directory = getattr(ledger, "directory", None) if ledger is not None else None
+                if directory is None:
+                    directory = getattr(shared, "usage_dir", None)
+                lifetime = lifetime_from_services(getattr(router, "services", []))
+                try:
+                    data = usage_query(directory, pick("range") or "30d", pick("from"), pick("to"),
+                                       pick("model"), pick("key"), lifetime=lifetime)
+                except ValueError as e:
+                    return self._json(400, {"error": {"message": str(e)}})
                 return self._json(200, data)
             if path == "/metrics":
                 if self._authorized():
