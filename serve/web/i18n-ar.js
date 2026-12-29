@@ -480,6 +480,7 @@ window.BASALT_LOCALES.ar = {
   "ui.rateNow": "الآن · {rate} tok/s",
   "ui.seconds": "{n} ث",
   "topbar.usage": "الاستخدام",
+  "topbar.cache": "Cache",
   "usage.title": "إحصاءات الاستخدام",
   "usage.subtitle": "تُعرض التواريخ والأوقات حسب المنطقة الزمنية لهذا الجهاز ({tz})",
   "usage.lifetimeTitle": "إجمالي الإنفاق",

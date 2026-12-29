@@ -79,6 +79,9 @@ OWN_PAGE_ROUTES = {
     "/v1/vram": "the VRAM reserve can be changed",
     "/v1/trace": "a trace dump can be written",
     "/v1/cache/clear": "the conversation cache can be emptied",
+    "/api/cache/budget": "the conversation cache budget can be changed",
+    "/api/cache/ttl": "the conversation cache TTL can be changed",
+    "/api/cache/clear": "the conversation cache can be emptied",
 }
 _CORS_HEADER_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z, ]+")
 TURN_POLL_S = 0.5                           # how soon a request waiting for its turn notices its client left
@@ -102,7 +105,8 @@ V1_V1_ALIASES = {"/v1/v1/messages": "/v1/messages", "/v1/v1/messages/count_token
 WEB_PATHS = frozenset({
     "", "/api-monitor", "/status",
     "/api/state/stream", "/api/logs", "/api/logs/stream", "/api/monitor", "/api/monitor/clear", "/api/usage",
-    "/api-usage", "/api/pricing", "/api/totals-reset", "/api/docs/search", "/api/docs/read", "/api/salty/config",
+    "/api-usage", "/api-cache", "/api/cache", "/api/cache/budget", "/api/cache/ttl", "/api/cache/clear",
+    "/api/pricing", "/api/totals-reset", "/api/docs/search", "/api/docs/read", "/api/salty/config",
     "/load", "/unload", "/sleep", "/wake", "/pause", "/models/load", "/models/unload",
     "/v1/load", "/v1/unload", "/v1/vram", "/v1/trace", "/v1/cache/clear",
 })
@@ -440,7 +444,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 return self._json(200, openapi_spec(str(version) if version else None))
             if path in ("/docs", "/redoc"):
                 return self._html(docs_page(path).encode())
-            if path in ("", "/api-monitor", "/api-usage"):  # one shell serves every view; it is inert without the data, so it needs no key
+            if path in ("", "/api-monitor", "/api-usage", "/api-cache"):  # one shell serves every view; it is inert without the data, so it needs no key
                 body = (ROOT / "serve" / "web" / "index.html").read_bytes()
                 if api_script:                              # split ports: before any script, where the client APIs are
                     body = body.replace(b"<script", api_script + b"<script", 1)
@@ -471,6 +475,11 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 except ValueError as e:
                     return self._json(400, {"error": {"message": str(e)}})
                 return self._json(200, data)
+            if path == "/api/cache":
+                if not self._authorized():
+                    return
+                from serve import cacheadmin
+                return self._json(200, cacheadmin.view(router))
             if path == "/metrics":
                 if self._authorized():
                     qs = parse_qs(urlsplit(self.path).query)
@@ -781,6 +790,24 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                         self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                     except ValueError as e:
                         self._json(409, {"error": {"type": "server_error", "message": str(e)}})
+                    return
+                if path in ("/api/cache/budget", "/api/cache/ttl", "/api/cache/clear"):
+                    from serve import cacheadmin
+                    model = req.get("model")
+                    if not isinstance(model, str) or not model.strip():
+                        self._json(400, {"error": {"message": "model: a model name"}})
+                        return
+                    try:
+                        if path == "/api/cache/ttl":
+                            out = cacheadmin.set_ttl(router.shared, model, req.get("hours", 0))
+                        elif path == "/api/cache/budget":
+                            out = cacheadmin.set_budget(router, model, req.get("mib"), bool(req.get("confirm")))
+                        else:
+                            out = cacheadmin.clear(router, model, bool(req.get("confirm")))
+                    except ValueError as e:
+                        self._json(400, {"error": {"message": str(e)}})
+                        return
+                    self._json(200, out)
                     return
                 requested = req.get("model")
                 # llama.cpp's tokenizer and template routes name no model: the shown one's tokenizer, as /props describes it

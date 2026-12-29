@@ -480,6 +480,7 @@ window.BASALT_LOCALES.it = {
   "ui.rateNow": "{rate} tok/s · ora",
   "ui.seconds": "{n} s",
   "topbar.usage": "Utilizzo",
+  "topbar.cache": "Cache",
   "usage.title": "Statistiche di utilizzo",
   "usage.subtitle": "Date e ore sono mostrate nel fuso orario di questa macchina ({tz})",
   "usage.lifetimeTitle": "Spesa totale",

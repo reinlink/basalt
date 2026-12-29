@@ -480,6 +480,7 @@ window.BASALT_LOCALES.ru = {
   "monitor.error": "ошибка",
   "monitor.thinking": "размышление",
   "topbar.usage": "Использование",
+  "topbar.cache": "Cache",
   "usage.title": "Статистика использования",
   "usage.subtitle": "Даты и время показаны в часовом поясе этого компьютера ({tz})",
   "usage.lifetimeTitle": "Общие расходы",

@@ -480,6 +480,7 @@ window.BASALT_LOCALES.zh = {
   "ui.rateNow": "{rate} tok/s · 当前",
   "ui.seconds": "{n} s",
   "topbar.usage": "用量",
+  "topbar.cache": "缓存",
   "usage.title": "用量统计",
   "usage.subtitle": "所有日期均按本机时区 {tz} 统计",
   "usage.lifetimeTitle": "累计消费金额",

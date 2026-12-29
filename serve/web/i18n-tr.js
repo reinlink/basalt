@@ -480,6 +480,7 @@ window.BASALT_LOCALES.tr = {
   "ui.rateNow": "{rate} tok/s · şimdi",
   "ui.seconds": "{n} sn",
   "topbar.usage": "Kullanım",
+  "topbar.cache": "Cache",
   "usage.title": "Kullanım istatistikleri",
   "usage.subtitle": "Tarih ve saatler bu makinenin saat diliminde gösterilir ({tz})",
   "usage.lifetimeTitle": "Toplam harcama",

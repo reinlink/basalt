@@ -480,6 +480,7 @@ window.BASALT_LOCALES.en = {
   "ui.rateNow": "{rate} tok/s · now",
   "ui.seconds": "{n} s",
   "topbar.usage": "Usage",
+  "topbar.cache": "Cache",
   "usage.title": "Usage statistics",
   "usage.subtitle": "Dates and times are shown in this machine's time zone ({tz})",
   "usage.lifetimeTitle": "Total spent",

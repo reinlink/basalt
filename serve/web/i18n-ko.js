@@ -480,6 +480,7 @@ window.BASALT_LOCALES.ko = {
   "ui.rateNow": "{rate} tok/s · 지금",
   "ui.seconds": "{n}초",
   "topbar.usage": "사용량",
+  "topbar.cache": "Cache",
   "usage.title": "사용량 통계",
   "usage.subtitle": "날짜와 시간은 이 컴퓨터의 시간대({tz})로 표시됩니다",
   "usage.lifetimeTitle": "누적 지출",

@@ -33,6 +33,7 @@
 <script defer src="web/app.js"></script>
 <script defer src="web/monitor.js"></script>
 <script defer src="web/usage.js"></script>
+<script defer src="web/cache.js"></script>
 <script defer src="web/shell.js"></script>
 </head>
 <body>
@@ -120,6 +121,7 @@
 </main>
 
 <main id="view-usage" tabindex="-1" aria-label="Usage" data-i18n-aria-label="topbar.usage" hidden></main>
+<main id="view-cache" tabindex="-1" aria-label="Cache" data-i18n-aria-label="topbar.cache" hidden></main>
 
 <!-- always on screen: the newest log line (opens Logs) and the session totals -->
 <footer class="tail" id="foot-console">
@@ -136,6 +138,8 @@
 <footer class="tail" id="foot-usage" hidden>
   <span class="grow" id="usage-foot"></span>
 </footer>
+
+<footer class="tail" id="foot-cache" hidden></footer>
 
 </body>
 </html>
